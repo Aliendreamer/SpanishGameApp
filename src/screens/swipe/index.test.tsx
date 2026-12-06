@@ -4,6 +4,7 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 
 import { InBulgarian } from '@/i18n/testing';
 import { Swipe } from '@/screens/swipe';
+import type { EmptyText } from '@/screens/swipe/empty';
 import type { DeckWord } from '@/vocabulary/deck';
 import type { Round } from '@/vocabulary/queue';
 
@@ -24,6 +25,16 @@ const roundOf = (queue: DeckWord[]): Round => ({
   batchSize: queue.length,
   learned: 0,
 });
+const SETTINGS_EMPTY: EmptyText = {
+  title: 'You know all these words!',
+  body: 'You know every word for these settings. Try another level or word type, or include known words.',
+  button: 'Open settings',
+};
+const REVIEW_EMPTY: EmptyText = {
+  title: 'Nothing to review',
+  body: 'This list is empty now. Words show up here as you swipe them.',
+  button: 'Done',
+};
 const words = [word('casa', 'house'), word('mesa', 'table'), word('silla', 'chair')];
 
 // Reanimated's official mock finishes animations at once, so answers land immediately.
@@ -34,13 +45,17 @@ async function renderSwipe({
   onAnswer = jest.fn(async () => false),
   onNextRound = jest.fn(async () => roundOf([])),
   onNextBatch = jest.fn(async () => roundOf([word('perro')])),
-  onOpenSettings = jest.fn(),
+  exitLabel = 'Change settings',
+  empty = SETTINGS_EMPTY,
+  onExit = jest.fn(),
 }: {
   round?: Round;
   onAnswer?: (word: DeckWord, knowIt: boolean) => Promise<boolean>;
   onNextRound?: () => Promise<Round>;
   onNextBatch?: () => Promise<Round>;
-  onOpenSettings?: () => void;
+  exitLabel?: string;
+  empty?: EmptyText;
+  onExit?: () => void;
 } = {}) {
   await render(
     <Swipe
@@ -50,12 +65,14 @@ async function renderSwipe({
       onAnswer={onAnswer}
       onNextRound={onNextRound}
       onNextBatch={onNextBatch}
-      onOpenSettings={onOpenSettings}
+      exitLabel={exitLabel}
+      empty={empty}
+      onExit={onExit}
     />,
     // Gesture Handler 3 needs its root view above every detector, as the app's root layout has.
     { wrapper: GestureHandlerRootView },
   );
-  return { onAnswer, onNextRound, onNextBatch, onOpenSettings };
+  return { onAnswer, onNextRound, onNextBatch, onExit };
 }
 const tapCard = () =>
   act(async () => {
@@ -260,12 +277,25 @@ describe('<Swipe />', () => {
   });
 
   test('the empty state opens the settings', async () => {
-    const { onOpenSettings } = await renderSwipe({ round: roundOf([]) });
+    const { onExit } = await renderSwipe({ round: roundOf([]) });
 
     expect(screen.getByRole('header', { name: 'You know all these words!' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
 
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  test('in a review, the end screens close it with "Done"', async () => {
+    const { onExit } = await renderSwipe({
+      round: roundOf([]),
+      exitLabel: 'Done',
+      empty: REVIEW_EMPTY,
+    });
+
+    expect(screen.getByRole('header', { name: 'Nothing to review' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 
   test('a failed save shows a banner, keeps the game going, and clears on the next save', async () => {
@@ -318,7 +348,9 @@ describe('<Swipe />', () => {
           onAnswer={onAnswer}
           onNextRound={jest.fn()}
           onNextBatch={jest.fn()}
-          onOpenSettings={jest.fn()}
+          exitLabel="Промени настройките"
+          empty={SETTINGS_EMPTY}
+          onExit={jest.fn()}
         />
       </GestureHandlerRootView>,
       { wrapper: InBulgarian },

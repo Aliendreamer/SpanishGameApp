@@ -21,6 +21,10 @@ Later: undo, English → Spanish, hints, topics. Example sentences: browsing a w
 sentences on the flipped card is done (`example-sentences`, 2026-11-26); Bulgarian translations,
 sentences in My words, and fill-in-the-gap exercises are not planned yet.
 
+Review: a "Review" button in My words replays the Known or Still learning list — up to 100 of its
+words at random, played like a batch, answers counting as ordinary swipes (`review-word-list`,
+2026-12-06).
+
 Upkeep: the app moved to Expo SDK 58 (`upgrade-sdk-58`, 2026-11-27). The swipe card still uses
 Gesture Handler's builder API (`Gesture.Pan()`, `Gesture.Tap()`), which version 3 deprecates; moving
 it to the hook API (`usePanGesture`, `useTapGesture`) is a change of its own, due before a Gesture
@@ -54,4 +58,5 @@ Handler release drops the builder API.
 - **Credits screen** — attribution required by Doozan (Wiktionary CC-BY-SA, Tatoeba CC-BY).
   The CEFR dataset has no licence file ("free for personal and educational use") — check with the
   author before any Play Store release.
-- No spaced repetition — refresh is the "include known words" toggle.
+- No spaced repetition — refresh is the "include known words" toggle, or a review of a My words
+  list (added 2026-12-06).

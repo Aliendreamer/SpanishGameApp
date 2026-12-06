@@ -23,20 +23,23 @@ async function renderWords({
   state = 'known' as WordState,
   query = '',
   words = [mesa, hola],
+  counts = { known: 2, learning: 1 },
 } = {}) {
   const onStateChange = jest.fn();
   const onQueryChange = jest.fn();
+  const onReview = jest.fn();
   await render(
     <Words
-      counts={{ known: 2, learning: 1 }}
+      counts={counts}
       state={state}
       onStateChange={onStateChange}
       query={query}
       onQueryChange={onQueryChange}
       words={words}
+      onReview={onReview}
     />,
   );
-  return { onStateChange, onQueryChange };
+  return { onStateChange, onQueryChange, onReview };
 }
 
 describe('<Words />', () => {
@@ -67,6 +70,32 @@ describe('<Words />', () => {
     expect(onQueryChange).toHaveBeenCalledWith('mes');
   });
 
+  test('offers a review of the active list', async () => {
+    const { onReview } = await renderWords();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Review known words' }));
+    expect(onReview).toHaveBeenCalledWith('known');
+  });
+
+  test('names the still learning list on its review button', async () => {
+    const { onReview } = await renderWords({ state: 'learning', words: [hola] });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Review words still learning' }));
+    expect(onReview).toHaveBeenCalledWith('learning');
+  });
+
+  test('offers no review of an empty list', async () => {
+    await renderWords({ state: 'learning', words: [], counts: { known: 2, learning: 0 } });
+
+    expect(screen.queryByRole('button', { name: 'Review words still learning' })).toBeNull();
+  });
+
+  test('offers the review whatever the search finds', async () => {
+    await renderWords({ query: 'zzz', words: [] });
+
+    expect(screen.getByRole('button', { name: 'Review known words' })).toBeOnTheScreen();
+  });
+
   test('says why a list is empty', async () => {
     await renderWords({ words: [] });
     expect(screen.getByText('Words you swipe right on show up here.')).toBeOnTheScreen();
@@ -90,8 +119,10 @@ describe('<Words />', () => {
       onStateChange: jest.fn(),
       query: '',
       onQueryChange: jest.fn(),
+      onReview: jest.fn(),
     };
     await render(<Words {...props} state="known" words={[mesa]} />, { wrapper: InBulgarian });
+    expect(screen.getByRole('button', { name: 'Преговори познатите думи' })).toBeOnTheScreen();
 
     expect(screen.getByRole('header', { name: 'Моите думи' })).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: 'Познати · 1200' })).toBeOnTheScreen();

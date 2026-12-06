@@ -5,7 +5,7 @@ import { useT } from '@/i18n';
 import { PrimaryButton } from '@/components/primary-button';
 import { ProgressRing } from '@/components/progress-ring';
 import { SecondaryButton } from '@/components/secondary-button';
-import { EmptyDeck } from '@/screens/swipe/empty';
+import { EmptyDeck, type EmptyText } from '@/screens/swipe/empty';
 import { MatchOverlay } from '@/screens/swipe/match';
 import { BatchSummary } from '@/screens/swipe/summary';
 import { SwipeCard, type SwipeCardHandle } from '@/screens/swipe/swipe-card';
@@ -23,7 +23,10 @@ type Props = {
   // A round of the batch's words not learned yet, and a new batch's first round.
   onNextRound: () => Promise<Round>;
   onNextBatch: () => Promise<Round>;
-  onOpenSettings: () => void;
+  // The way out: the summary's last button and the empty state's, with the empty state's texts.
+  exitLabel: string;
+  empty: EmptyText;
+  onExit: () => void;
 };
 
 // The Swipe tab (docs/design/swipe-game-ui/README.md, "Swipe tab"): one card at a time — tap it
@@ -35,7 +38,9 @@ export function Swipe({
   onAnswer,
   onNextRound,
   onNextBatch,
-  onOpenSettings,
+  exitLabel,
+  empty,
+  onExit,
 }: Props) {
   const t = useT();
   const [round, setRound] = useState(initialRound);
@@ -98,13 +103,14 @@ export function Swipe({
       )}
 
       {round.batchSize === 0 ? (
-        <EmptyDeck onOpenSettings={onOpenSettings} />
+        <EmptyDeck text={empty} onPress={onExit} />
       ) : !word ? (
         <BatchSummary
           summary={batchSummary(round)}
           onNext={() => open(onNextBatch)}
           onContinue={() => open(onNextRound)}
-          onOpenSettings={onOpenSettings}
+          exitLabel={exitLabel}
+          onExit={onExit}
         />
       ) : (
         <>

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { router as appRouter } from 'expo-router';
+import { router as appRouter, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -18,11 +18,13 @@ import ProgressRoute from '@/app/(tabs)/progress';
 import SettingsRoute from '@/app/(tabs)/settings';
 import SwipeRoute from '@/app/(tabs)/swipe';
 import WordsRoute from '@/app/(tabs)/words';
+import ReviewRoute from '@/app/review';
 import TutorialRoute from '@/app/tutorial';
 import { LanguageProvider } from '@/i18n';
 import { LaunchContext } from '@/launch';
+import { DeckRefreshProvider } from '@/state/deck-refresh';
 import type { LaunchPrefs } from '@/storage/prefs';
-import { readBatch, saveBatch } from '@/storage/batches';
+import { deckKey, readBatch, saveBatch } from '@/storage/batches';
 import { DEFAULT_SETTINGS, getSettings, migrate, saveSettings } from '@/storage/progress-db';
 
 // Reanimated's official mock finishes animations at once, so swipe answers land immediately.
@@ -33,6 +35,9 @@ let mockDb: TestDb;
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 
 const routes = {
+  // The root layout's Stack, without its fonts and database (the wrapper stands in for those). Without
+  // one the router's default root drops the tabs' state on a push, which the app never does.
+  _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   index: StartRoute,
   'onboarding/_layout': OnboardingLayout,
   'onboarding/index': WelcomeRoute,
@@ -40,6 +45,7 @@ const routes = {
   'onboarding/level': LevelRoute,
   'onboarding/how-it-works': HowItWorksRoute,
   tutorial: TutorialRoute,
+  review: ReviewRoute,
   '(tabs)/_layout': TabsLayout,
   '(tabs)/swipe': SwipeRoute,
   '(tabs)/words': WordsRoute,
@@ -54,13 +60,15 @@ const firstLaunch: LaunchPrefs = {
   language: 'en',
 };
 
-// The root layout reads the launch prefs, provides the language, and holds the gestures' root view;
-// here the prefs and language come straight from `launch`.
+// The root layout reads the launch prefs, provides the language and the deck refresh, and holds the
+// gestures' root view; here the prefs and language come straight from `launch`.
 async function renderApp(initialUrl = '/', launch = firstLaunch) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <GestureHandlerRootView>
       <LaunchContext value={launch}>
-        <LanguageProvider initial={launch.language}>{children}</LanguageProvider>
+        <LanguageProvider initial={launch.language}>
+          <DeckRefreshProvider>{children}</DeckRefreshProvider>
+        </LanguageProvider>
       </LaunchContext>
     </GestureHandlerRootView>
   );
@@ -429,7 +437,7 @@ describe('launch routing', () => {
     };
     // A batch of two easy-to-recognise words, as if dealt earlier.
     const saveTwoWords = () =>
-      saveBatch(mockDb, DEFAULT_SETTINGS, { keys: ['casa|noun', 'mesa|noun'], number: 0 });
+      saveBatch(mockDb, deckKey(DEFAULT_SETTINGS), { keys: ['casa|noun', 'mesa|noun'], number: 0 });
 
     test('carries on at the same card after a restart', async () => {
       await renderApp('/swipe', swipeRoute);
@@ -471,7 +479,7 @@ describe('launch routing', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Next batch' }));
 
       expect(await screen.findByText('0 / 100')).toBeOnTheScreen();
-      const saved = await readBatch(mockDb, DEFAULT_SETTINGS);
+      const saved = await readBatch(mockDb, deckKey(DEFAULT_SETTINGS));
       expect(saved?.queue).not.toContain('casa|noun');
       await fireEvent.press(screen.getByRole('tab', { name: 'Words' }));
       expect(await screen.findByRole('tab', { name: 'Still learning · 1' })).toBeOnTheScreen();
@@ -506,6 +514,133 @@ describe('launch routing', () => {
 
       expect(await cardLemma()).toBe(lemma);
       expect(screen.getByText('1 / 100')).toBeOnTheScreen();
+    });
+  });
+
+  describe('review', () => {
+    const swipeRoute = { ...done, showTutorial: false };
+    const cardLemma = async () =>
+      String(
+        (await screen.findByRole('button', { name: /^Card:/ })).props.accessibilityLabel,
+      ).replace('Card: ', '');
+    const swipesSaved = (n: number) =>
+      eventually(async () =>
+        expect(await mockDb.getFirstAsync('SELECT count(*) AS n FROM swipes')).toEqual({ n }),
+      );
+    const answer = async (name: 'I know it' | 'Still learning', nth: number) => {
+      await fireEvent.press(await screen.findByRole('button', { name }));
+      await swipesSaved(nth);
+    };
+    // casa and mesa known, perro still learning, all from an earlier session (3 swipes).
+    const answeredEarlier = () =>
+      mockDb.execAsync(
+        `INSERT INTO swipes (key, direction, at) VALUES
+           ('casa|noun', 'right', 0), ('mesa|noun', 'right', 0), ('perro|noun', 'left', 0)`,
+      );
+    const openWords = async () => {
+      const app = await renderApp('/swipe', swipeRoute);
+      await fireEvent.press(await screen.findByRole('tab', { name: 'Words' }));
+      await screen.findByRole('tab', { name: 'Known · 2' });
+      return app;
+    };
+
+    test('reviews the known words full-screen, and a forgotten word moves to Still learning', async () => {
+      await answeredEarlier();
+      const { router } = await openWords();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Review known words' }));
+
+      expect(await screen.findByText('Review · Known')).toBeOnTheScreen();
+      expect(router.getPathname()).toBe('/review');
+      expect(screen.getByText('0 / 2')).toBeOnTheScreen();
+      expect(screen.queryByRole('tab', { name: 'Words' })).toBeNull();
+      const first = await cardLemma();
+      expect(['casa', 'mesa']).toContain(first);
+
+      await answer('Still learning', 4);
+      await answer('I know it', 5);
+      expect(await screen.findByRole('header', { name: 'Round done' })).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+      expect(await screen.findByRole('tab', { name: 'Still learning · 2' })).toBeOnTheScreen();
+      expect(router.getPathname()).toBe('/words');
+      expect(screen.getByRole('tab', { name: 'Known · 1' })).toBeOnTheScreen();
+    });
+
+    test('continues with the missed words, then deals a fresh review', async () => {
+      await answeredEarlier();
+      await openWords();
+      await fireEvent.press(screen.getByRole('button', { name: 'Review known words' }));
+      const first = await cardLemma();
+      await answer('Still learning', 4);
+      await answer('I know it', 5);
+
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'Continue with the 1 left' }),
+      );
+      expect(await cardLemma()).toBe(first);
+      expect(screen.getByText('0 / 1')).toBeOnTheScreen();
+      await answer('I know it', 6);
+      expect(await screen.findByRole('header', { name: 'Batch learned!' })).toBeOnTheScreen();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Next batch' }));
+      expect(await screen.findByText('0 / 2')).toBeOnTheScreen();
+    });
+
+    test('a still learning word now known is a match, and an emptied list has nothing to review', async () => {
+      await answeredEarlier();
+      await openWords();
+      await fireEvent.press(screen.getByRole('tab', { name: 'Still learning · 1' }));
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'Review words still learning' }),
+      );
+      expect(await screen.findByText('Review · Still learning')).toBeOnTheScreen();
+      expect(await cardLemma()).toBe('perro');
+
+      await answer('I know it', 4);
+      expect(await screen.findByRole('header', { name: "It's a match!" })).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Keep swiping' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Next batch' }));
+
+      expect(await screen.findByRole('header', { name: 'Nothing to review' })).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      expect(await screen.findByRole('tab', { name: 'Known · 3' })).toBeOnTheScreen();
+    });
+
+    test('back closes the review, with its answers saved', async () => {
+      await answeredEarlier();
+      const { router } = await openWords();
+      await fireEvent.press(screen.getByRole('button', { name: 'Review known words' }));
+      await cardLemma();
+      await answer('Still learning', 4);
+
+      await act(() => appRouter.back());
+
+      expect(await screen.findByRole('tab', { name: 'Still learning · 2' })).toBeOnTheScreen();
+      expect(router.getPathname()).toBe('/words');
+    });
+
+    test("leaves the Swipe tab's batch in place, less the words the review answered known", async () => {
+      // casa was known before this batch of casa and mesa was dealt.
+      await mockDb.runAsync(
+        "INSERT INTO swipes (key, direction, at) VALUES ('casa|noun', 'right', 0)",
+      );
+      await saveBatch(mockDb, deckKey(DEFAULT_SETTINGS), {
+        keys: ['casa|noun', 'mesa|noun'],
+        number: 0,
+      });
+      await renderApp('/swipe', swipeRoute);
+      expect(await cardLemma()).toBe('casa');
+
+      await fireEvent.press(screen.getByRole('tab', { name: 'Words' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Review known words' }));
+      expect(await cardLemma()).toBe('casa');
+      await answer('I know it', 2);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+      await fireEvent.press(await screen.findByRole('tab', { name: 'Swipe' }));
+
+      expect(await cardLemma()).toBe('mesa');
+      expect(screen.getByText('1 / 2')).toBeOnTheScreen();
     });
   });
 

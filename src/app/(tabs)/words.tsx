@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -76,6 +76,7 @@ export default function WordsRoute() {
           query={query}
           onQueryChange={setQuery}
           words={list.words}
+          onReview={(review) => router.push({ pathname: '/review', params: { list: review } })}
         />
       )}
     </SafeAreaView>

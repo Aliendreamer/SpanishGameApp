@@ -1,6 +1,6 @@
 import { openTestDb, type TestDb } from '../../scripts/node-sqlite-db';
 
-import { saveBatch } from '@/storage/batches';
+import { deckKey, saveBatch } from '@/storage/batches';
 import {
   DEFAULT_SETTINGS,
   getSettings,
@@ -73,7 +73,7 @@ describe('clearSwipes', () => {
 describe('clearSwipes and saved batches', () => {
   // Swipe ids start over after a reset, so a batch kept past it could never be learned.
   test('forgets every saved batch', async () => {
-    await saveBatch(db, DEFAULT_SETTINGS, { keys: ['casa|noun'], number: 0 });
+    await saveBatch(db, deckKey(DEFAULT_SETTINGS), { keys: ['casa|noun'], number: 0 });
 
     await clearSwipes(db);
 

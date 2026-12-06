@@ -72,3 +72,29 @@ describe('example texts', () => {
     expect(bg.swipe.nextExample).toBe('Следващ пример');
   });
 });
+
+describe('review texts', () => {
+  test('name the list on the button and in the header, and close with Done', () => {
+    expect(en.review.button).toEqual({
+      known: 'Review known words',
+      learning: 'Review words still learning',
+    });
+    expect(en.review.line(en.words.lists.known.label)).toBe('Review · Known');
+    expect(en.review.line(en.words.lists.learning.label)).toBe('Review · Still learning');
+    expect(en.review).toEqual(
+      expect.objectContaining({
+        done: 'Done',
+        emptyTitle: 'Nothing to review',
+        emptyBody: 'This list is empty now. Words show up here as you swipe them.',
+      }),
+    );
+    expect(bg.review.button).toEqual({
+      known: 'Преговори познатите думи',
+      learning: 'Преговори думите за учене',
+    });
+    expect(bg.review.line(bg.words.lists.known.label)).toBe('Преговор · Познати');
+    expect(bg.review).toEqual(
+      expect.objectContaining({ done: 'Готово', emptyTitle: 'Няма какво да преговаряш' }),
+    );
+  });
+});

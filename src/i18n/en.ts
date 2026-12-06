@@ -106,6 +106,16 @@ export const en = {
     body: 'You know every word for these settings. Try another level or word type, or include known words.',
     openSettings: 'Open settings',
   },
+  review: {
+    // The Words tab's button, by the active list.
+    button: { known: 'Review known words', learning: 'Review words still learning' },
+    // The review's header line, with the list's label.
+    line: (list: string) => `Review · ${list}`,
+    // Closes the review: the summary's last button and the empty state's.
+    done: 'Done',
+    emptyTitle: 'Nothing to review',
+    emptyBody: 'This list is empty now. Words show up here as you swipe them.',
+  },
   match: {
     title: "It's a match!",
     line: 'You were still learning this one. Now you know it.',

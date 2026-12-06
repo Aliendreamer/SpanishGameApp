@@ -13,12 +13,14 @@ type Props = {
   onNext: () => void | Promise<void>;
   // Another round, of the words not learned yet.
   onContinue: () => void | Promise<void>;
-  onOpenSettings: () => void;
+  // The last button: "Change settings" on the Swipe tab, "Done" in a review.
+  exitLabel: string;
+  onExit: () => void;
 };
 
 // The end of a round: how the batch is going, then carry on with the words left (or, with none left,
-// the next batch), the next batch anyway, or settings.
-export function BatchSummary({ summary, onNext, onContinue, onOpenSettings }: Props) {
+// the next batch), the next batch anyway, or settings (in a review: done).
+export function BatchSummary({ summary, onNext, onContinue, exitLabel, onExit }: Props) {
   const t = useT();
   // One runner for both, so a press while the other is loading can't deal twice.
   const [run] = useState(singleFlight);
@@ -51,7 +53,7 @@ export function BatchSummary({ summary, onNext, onContinue, onOpenSettings }: Pr
         ) : (
           <PrimaryButton label={t.summary.next} onPress={next} />
         )}
-        <SecondaryButton label={t.summary.changeSettings} onPress={onOpenSettings} />
+        <SecondaryButton label={exitLabel} onPress={onExit} />
       </View>
     </View>
   );

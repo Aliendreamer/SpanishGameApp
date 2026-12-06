@@ -2,7 +2,7 @@ import { BUNDLED_VOCABULARY, openTestDb, type TestDb } from '../../scripts/node-
 
 import { DEFAULT_SETTINGS, migrate, type Settings } from '@/storage/progress-db';
 import { logSwipe } from '@/storage/swipes';
-import { dealBatch, type DeckWord, getDeck, getWords } from '@/vocabulary/deck';
+import { dealBatch, type DeckWord, getDeck, getReviewDeck, getWords } from '@/vocabulary/deck';
 
 let db: TestDb;
 
@@ -209,5 +209,59 @@ describe('dealBatch', () => {
 
     expect(deal.batch).toBe(0);
     expect(deal.words[0].key).toBe((await getDeck(db, all))[0].key);
+  });
+});
+
+describe('getReviewDeck', () => {
+  afterEach(() => db.execAsync('DELETE FROM swipes'));
+
+  // Answers the first `count` words of the Full level: known, or still learning.
+  async function answerWords(count: number, knowIt: boolean, offset = 0) {
+    const words = await getDeck(db, settings({ level: 'full', includeKnown: true }), {
+      limit: count,
+      offset,
+    });
+    for (const word of words) await logSwipe(db, word.key, knowIt);
+    return words.map((word) => word.key);
+  }
+  const keysOf = (deck: DeckWord[]) => deck.map((word) => word.key);
+
+  test("deals each word of the list once, by each word's latest swipe", async () => {
+    const known = await answerWords(3, true);
+    const learning = await answerWords(2, false, 3);
+    // The first known word is then missed: it is still learning now.
+    await logSwipe(db, known[0], false);
+
+    expect(keysOf(await getReviewDeck(db, 'known')).sort()).toEqual(known.slice(1).sort());
+    expect(keysOf(await getReviewDeck(db, 'learning')).sort()).toEqual(
+      [known[0], ...learning].sort(),
+    );
+  });
+
+  test('deals at most 100 different words, with their details', async () => {
+    const known = await answerWords(250, true);
+
+    const deck = await getReviewDeck(db, 'known');
+
+    expect(deck).toHaveLength(100);
+    expect(new Set(keysOf(deck)).size).toBe(100);
+    expect(keysOf(deck).every((key) => known.includes(key))).toBe(true);
+    expect(deck[0].meanings.length).toBeGreaterThan(0);
+  });
+
+  test('leaves out words the dictionary does not have', async () => {
+    const known = await answerWords(1, true);
+    await logSwipe(db, 'nosuchword|noun', true);
+
+    expect(keysOf(await getReviewDeck(db, 'known'))).toEqual(known);
+  });
+
+  test('shuffles: the order is not always the same', async () => {
+    await answerWords(30, true);
+
+    const orders = new Set<string>();
+    for (let i = 0; i < 5; i++) orders.add(keysOf(await getReviewDeck(db, 'known')).join());
+
+    expect(orders.size).toBeGreaterThan(1);
   });
 });

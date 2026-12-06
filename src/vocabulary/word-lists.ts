@@ -16,7 +16,7 @@ export type ListedWord = {
   level: string | null;
 };
 
-const DIRECTION: Record<WordState, 'right' | 'left'> = { known: 'right', learning: 'left' };
+export const DIRECTION: Record<WordState, 'right' | 'left'> = { known: 'right', learning: 'left' };
 
 // The article as SQL, for searching "la casa"; built from the same map as articleFor.
 const ARTICLE_SQL = `CASE WHEN v.part_of_speech = 'noun' THEN CASE v.gender ${Object.entries(

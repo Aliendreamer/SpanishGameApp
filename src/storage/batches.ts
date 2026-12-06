@@ -1,8 +1,9 @@
 import type { ProgressDb, Settings } from '@/storage/progress-db';
+import type { WordState } from '@/vocabulary/word-lists';
 
-// The batch being learned, one per choice of settings. Only its words and two places in the swipe
-// log are stored: which words are answered and learned is read from the log, so answering a card
-// writes nothing here and the two can't disagree.
+// The batch being learned, one per deck: a choice of settings (deckKey) or a review (reviewKey).
+// Only its words and two places in the swipe log are stored: which words are answered and learned
+// is read from the log, so answering a card writes nothing here and the two can't disagree.
 
 export type DeckSettings = Pick<Settings, 'level' | 'includeLower' | 'includeKnown' | 'wordType'>;
 
@@ -24,27 +25,31 @@ export function deckKey({ level, includeLower, includeKnown, wordType }: DeckSet
   return [level, lower ? 'lower' : 'only', includeKnown ? 'known' : 'new', wordType].join('|');
 }
 
+// A review of a My words list (see src/app/review.tsx); settings keys start with a level, so the
+// two never collide.
+export function reviewKey(list: WordState): string {
+  return `review|${list}`;
+}
+
 const LAST_SWIPE = '(SELECT coalesce(max(id), 0) FROM main.swipes)';
 
 // One statement, so a batch is replaced whole or not at all.
 export async function saveBatch(
   db: ProgressDb,
-  settings: DeckSettings,
+  deck: string,
   { keys, number }: { keys: string[]; number: number },
   at = Date.now(),
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO main.batches (deck, words, start_swipe, round_swipe, number, dealt_at)
      VALUES (?, ?, ${LAST_SWIPE}, ${LAST_SWIPE}, ?, ?)`,
-    [deckKey(settings), JSON.stringify(keys), number, at],
+    [deck, JSON.stringify(keys), number, at],
   );
 }
 
 // Starts a round of the words not learned yet.
-export async function startRound(db: ProgressDb, settings: DeckSettings): Promise<void> {
-  await db.runAsync(`UPDATE main.batches SET round_swipe = ${LAST_SWIPE} WHERE deck = ?`, [
-    deckKey(settings),
-  ]);
+export async function startRound(db: ProgressDb, deck: string): Promise<void> {
+  await db.runAsync(`UPDATE main.batches SET round_swipe = ${LAST_SWIPE} WHERE deck = ?`, [deck]);
 }
 
 type WordRow = {
@@ -57,10 +62,7 @@ type WordRow = {
 };
 
 // Null when nothing is saved, or a dictionary update removed every word of the batch.
-export async function readBatch(
-  db: ProgressDb,
-  settings: DeckSettings,
-): Promise<SavedBatch | null> {
+export async function readBatch(db: ProgressDb, deck: string): Promise<SavedBatch | null> {
   const rows = await db.getAllAsync<WordRow>(
     `SELECT v.key, b.number, b.dealt_at,
        EXISTS (SELECT 1 FROM main.swipes s
@@ -74,7 +76,7 @@ export async function readBatch(
      JOIN vocab.vocabulary v ON v.key = word.value
      WHERE b.deck = ?
      ORDER BY word.key`,
-    [deckKey(settings)],
+    [deck],
   );
   if (rows.length === 0) return null;
 

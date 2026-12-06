@@ -1,5 +1,6 @@
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { SecondaryButton } from '@/components/secondary-button';
 import { useT } from '@/i18n';
 import { colors, fonts, radii, spacing } from '@/theme';
 import type { ListedWord, WordState } from '@/vocabulary/word-lists';
@@ -11,13 +12,23 @@ type Props = {
   query: string;
   onQueryChange: (query: string) => void;
   words: ListedWord[];
+  // Starts a review of a list (see src/app/review.tsx).
+  onReview: (list: WordState) => void;
 };
 
 // The two lists, in pill order; their texts are `words.lists` in the string tables.
 const LISTS: WordState[] = ['known', 'learning'];
 
 // "My words" (docs/design/swipe-game-ui/README.md, "Words tab").
-export function Words({ counts, state, onStateChange, query, onQueryChange, words }: Props) {
+export function Words({
+  counts,
+  state,
+  onStateChange,
+  query,
+  onQueryChange,
+  words,
+  onReview,
+}: Props) {
   const t = useT();
 
   return (
@@ -44,6 +55,10 @@ export function Words({ counts, state, onStateChange, query, onQueryChange, word
             );
           })}
         </View>
+        {/* The whole list, whatever the search shows; nothing to review in an empty one. */}
+        {counts[state] > 0 && (
+          <SecondaryButton label={t.review.button[state]} onPress={() => onReview(state)} />
+        )}
         <TextInput
           accessibilityLabel={t.words.search}
           value={query}

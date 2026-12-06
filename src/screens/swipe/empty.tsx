@@ -1,20 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useT } from '@/i18n';
 import { PrimaryButton } from '@/components/primary-button';
 import { colors, fonts } from '@/theme';
 
-// Nothing left to deal for these settings (docs/design/swipe-game-ui/README.md, "Empty state").
-export function EmptyDeck({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const t = useT();
+export type EmptyText = { title: string; body: string; button: string };
 
+// Nothing left to deal (docs/design/swipe-game-ui/README.md, "Empty state"): the texts and where the
+// button leads are the caller's — Settings on the Swipe tab, out of a review.
+export function EmptyDeck({ text, onPress }: { text: EmptyText; onPress: () => void }) {
   return (
     <View style={styles.screen}>
       <Text accessibilityRole="header" style={styles.title}>
-        {t.empty.title}
+        {text.title}
       </Text>
-      <Text style={styles.body}>{t.empty.body}</Text>
-      <PrimaryButton label={t.empty.openSettings} onPress={onOpenSettings} />
+      <Text style={styles.body}>{text.body}</Text>
+      <PrimaryButton label={text.button} onPress={onPress} />
     </View>
   );
 }

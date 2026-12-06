@@ -1,8 +1,9 @@
 import type { DeckSettings } from '@/storage/batches';
 import type { ProgressDb, Settings } from '@/storage/progress-db';
-import { KNOWN_KEYS } from '@/storage/swipes';
+import { KNOWN_KEYS, LATEST_SWIPES } from '@/storage/swipes';
 import { articleFor } from '@/vocabulary/article';
 import { deckBands } from '@/vocabulary/levels';
+import { DIRECTION, type WordState } from '@/vocabulary/word-lists';
 
 export const BATCH_SIZE = 100;
 const MAX_MEANINGS = 3;
@@ -59,6 +60,24 @@ export async function getDeck(
      ORDER BY ${newFirst}cefr IS NULL, cefr, frequency_rank
      LIMIT ? OFFSET ?`,
     [...(bands ?? []), ...(wordType === 'all' ? [] : [wordType]), limit, offset],
+  );
+  return addDetails(db, rows);
+}
+
+// Up to `limit` words of a My words list — known or still learning by their latest swipe — in random
+// order, for a review. Words a dictionary update removed are left out, as in the lists.
+export async function getReviewDeck(
+  db: ProgressDb,
+  list: WordState,
+  limit = BATCH_SIZE,
+): Promise<DeckWord[]> {
+  const rows = await db.getAllAsync<WordRow>(
+    `SELECT v.key, v.spanish, v.part_of_speech, v.gender, v.cefr, v.frequency_rank
+     FROM (${LATEST_SWIPES}) latest JOIN vocab.vocabulary v ON v.key = latest.key
+     WHERE latest.direction = ?
+     ORDER BY random()
+     LIMIT ?`,
+    [DIRECTION[list], limit],
   );
   return addDetails(db, rows);
 }

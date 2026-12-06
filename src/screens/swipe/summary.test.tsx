@@ -4,11 +4,30 @@ import { InBulgarian } from '@/i18n/testing';
 import { EmptyDeck } from '@/screens/swipe/empty';
 import { BatchSummary } from '@/screens/swipe/summary';
 
+const SETTINGS_EMPTY = {
+  title: 'You know all these words!',
+  body: 'You know every word for these settings. Try another level or word type, or include known words.',
+  button: 'Open settings',
+};
+const REVIEW_EMPTY = {
+  title: 'Nothing to review',
+  body: 'This list is empty now. Words show up here as you swipe them.',
+  button: 'Done',
+};
+
 describe('<BatchSummary />', () => {
-  const renderSummary = async (learning: number, onContinue = jest.fn()) => {
-    const handlers = { onNext: jest.fn(), onContinue, onOpenSettings: jest.fn() };
+  const renderSummary = async (
+    learning: number,
+    onContinue = jest.fn(),
+    exitLabel = 'Change settings',
+  ) => {
+    const handlers = { onNext: jest.fn(), onContinue, onExit: jest.fn() };
     await render(
-      <BatchSummary summary={{ size: 3, known: 3 - learning, learning }} {...handlers} />,
+      <BatchSummary
+        summary={{ size: 3, known: 3 - learning, learning }}
+        exitLabel={exitLabel}
+        {...handlers}
+      />,
     );
     return handlers;
   };
@@ -18,7 +37,7 @@ describe('<BatchSummary />', () => {
       .map((button) => within(button).getByText(/./).props.children as string);
 
   test('with words left, continuing comes first and every choice is wired', async () => {
-    const { onNext, onContinue, onOpenSettings } = await renderSummary(1);
+    const { onNext, onContinue, onExit } = await renderSummary(1);
 
     expect(screen.getByRole('header', { name: 'Round done' })).toBeOnTheScreen();
     expect(screen.getByText('You know 2 of 3 words in this batch.')).toBeOnTheScreen();
@@ -31,7 +50,15 @@ describe('<BatchSummary />', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Change settings' }));
     expect(onContinue).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  test('in a review, "Done" takes the place of "Change settings"', async () => {
+    const { onExit } = await renderSummary(1, jest.fn(), 'Done');
+
+    expect(labels()).toEqual(['Continue with the 1 left', 'Next batch', 'Done']);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 
   test('with every word learned, says so and offers the next batch', async () => {
@@ -69,8 +96,8 @@ describe('<BatchSummary />', () => {
 
 describe('<EmptyDeck />', () => {
   test('explains why there is nothing to swipe and offers the settings', async () => {
-    const onOpenSettings = jest.fn();
-    await render(<EmptyDeck onOpenSettings={onOpenSettings} />);
+    const onExit = jest.fn();
+    await render(<EmptyDeck text={SETTINGS_EMPTY} onPress={onExit} />);
 
     expect(screen.getByRole('header', { name: 'You know all these words!' })).toBeOnTheScreen();
     expect(
@@ -79,18 +106,31 @@ describe('<EmptyDeck />', () => {
       ),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  test('in a review, says the list is empty and closes with "Done"', async () => {
+    const onExit = jest.fn();
+    await render(<EmptyDeck text={REVIEW_EMPTY} onPress={onExit} />);
+
+    expect(screen.getByRole('header', { name: 'Nothing to review' })).toBeOnTheScreen();
+    expect(
+      screen.getByText('This list is empty now. Words show up here as you swipe them.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('summary and empty state in Bulgarian', () => {
+describe('summary in Bulgarian', () => {
   test('the summary counts in Bulgarian', async () => {
     await render(
       <BatchSummary
         summary={{ size: 1, known: 0, learning: 1 }}
         onNext={jest.fn()}
         onContinue={jest.fn()}
-        onOpenSettings={jest.fn()}
+        exitLabel="Промени настройките"
+        onExit={jest.fn()}
       />,
       { wrapper: InBulgarian },
     );
@@ -102,17 +142,5 @@ describe('summary and empty state in Bulgarian', () => {
     expect(screen.getByRole('button', { name: 'Следваща серия' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Продължи с останалите (1)' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Промени настройките' })).toBeOnTheScreen();
-  });
-
-  test('the empty state', async () => {
-    await render(<EmptyDeck onOpenSettings={jest.fn()} />, { wrapper: InBulgarian });
-
-    expect(screen.getByRole('header', { name: 'Знаеш всички тези думи!' })).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        'Знаеш всички думи за тези настройки. Опитай друго ниво или вид думи, или включи познатите думи.',
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Отвори настройките' })).toBeOnTheScreen();
   });
 });

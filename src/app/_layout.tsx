@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { LanguageProvider } from '@/i18n';
 import { LaunchContext } from '@/launch';
 import { StartupError } from '@/screens/startup-error';
+import { DeckRefreshProvider } from '@/state/deck-refresh';
 import { FIRST_LAUNCH, getLaunchPrefs, type LaunchPrefs } from '@/storage/prefs';
 import { initDatabase } from '@/storage/database';
 import { colors } from '@/theme';
@@ -59,14 +60,16 @@ export default function RootLayout() {
         <GestureHandlerRootView style={{ flex: 1 }}>
           <SQLiteProvider databaseName="progress.db" onInit={initDatabase} onError={setDbError}>
             <LaunchContext value={launch}>
-              <HideSplash>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.background },
-                  }}
-                />
-              </HideSplash>
+              <DeckRefreshProvider>
+                <HideSplash>
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.background },
+                    }}
+                  />
+                </HideSplash>
+              </DeckRefreshProvider>
             </LaunchContext>
           </SQLiteProvider>
         </GestureHandlerRootView>

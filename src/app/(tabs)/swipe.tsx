@@ -17,6 +17,7 @@ import {
   nextRound,
   type OpenBatch,
   openBatch,
+  settingsDeck,
 } from '@/vocabulary/batch';
 import { levelLine } from '@/vocabulary/levels';
 import { isMatch } from '@/vocabulary/queue';
@@ -39,7 +40,7 @@ export default function SwipeRoute() {
     let active = true;
     (async () => {
       const [settings, username] = await Promise.all([getSettings(db), getUsername()]);
-      const batch = await openBatch(db, settings);
+      const batch = await openBatch(db, settingsDeck(settings));
       if (active) setLoaded({ settings, username, version, ...batch });
     })().catch(() => {
       // Bad data gets the full-screen error (roadmap), never a blank tab.
@@ -58,7 +59,7 @@ export default function SwipeRoute() {
   // Opens another round or batch; the screen takes the round it resolves to.
   const open = async (load: typeof openBatch) => {
     try {
-      const batch = await load(db, settings);
+      const batch = await load(db, settingsDeck(settings));
       // Not if a settings change has loaded another batch meanwhile.
       setLoaded((now) => (now?.version === loadedVersion ? { ...now, ...batch } : now));
       return batch.round;
@@ -84,7 +85,9 @@ export default function SwipeRoute() {
         }}
         onNextRound={() => open(nextRound)}
         onNextBatch={() => open(dealNextBatch)}
-        onOpenSettings={() => router.navigate('/settings')}
+        exitLabel={t.summary.changeSettings}
+        empty={{ title: t.empty.title, body: t.empty.body, button: t.empty.openSettings }}
+        onExit={() => router.navigate('/settings')}
       />
     </SafeAreaView>
   );
