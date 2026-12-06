@@ -57,10 +57,12 @@ describe('eas.json', () => {
     );
   });
 
-  test('preview is a release APK', () => {
+  test('preview is an auto-incremented release APK', () => {
     const { preview } = read().build;
     expect(preview.android).toEqual({ buildType: 'apk' });
     expect(preview.developmentClient).toBeUndefined();
+    // Every preview build gets its own version code, which tags its GitHub release.
+    expect(preview.autoIncrement).toBe(true);
   });
 
   test('production is an auto-incremented app bundle', () => {
@@ -94,6 +96,10 @@ describe('build scripts', () => {
       `EAS_SKIP_AUTO_FINGERPRINT=1 pnpm eas build -p android --profile ${profile} --local --output build/${profile}.${extension}`,
     );
     expect(scripts[`build:${profile}:gradle`]).toBe(`scripts/build-gradle.sh ${profile}`);
+  });
+
+  test('build:preview:release builds on EAS and publishes a GitHub release', () => {
+    expect(scripts['build:preview:release']).toBe('node scripts/release-preview.js');
   });
 });
 

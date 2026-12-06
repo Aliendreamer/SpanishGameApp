@@ -36,6 +36,11 @@ ways — output lands in `build/`:
   generated, never committed. Gradle builds do not run inside the agent sandbox (Android Gradle
   Plugin writes to `/tmp`, file watching fails) — the user runs them; the agent verifies the output
   with `apksigner verify --print-certs`. Never run two builds at once: they share `android/`.
+- `pnpm build:preview:release` — `scripts/release-preview.js`: EAS cloud preview build, then a
+  GitHub release `v<app version>-build.<version code>` at the built commit, with the APK and notes.
+  Before building it stops on uncommitted tracked changes, a commit not on `origin/main`, or `gh`
+  logged out. The preview and production profiles auto-increment the remote version code, so
+  every preview build gets its own tag. The user runs it (network, ~15 min build).
 
 Toolchain: `scripts/setup-android.sh` installs JDK 17 + SDK (platform 37, build-tools 37.0.0, NDK
 27.1) — command-line tools 16111833+ use the new `android sdk install` CLI, not `sdkmanager`.
@@ -120,17 +125,18 @@ rules override the superpowers skills' defaults where they conflict:
 ## Commits and changelog (decided)
 
 - **Semantic commits:** every commit follows Conventional Commits (use the
-  `conventional-commits` skill). The version bump and changelog are derived from them, so the
-  type (`feat`, `fix`, …) and any `BREAKING CHANGE` must be accurate.
+  `conventional-commits` skill). Release notes are derived from them, so the
+  type (`feat`, `fix`, …) and any `!` breaking change must be accurate.
 - **Hooks (husky, installed by `pnpm install`):** `commit-msg` runs commitlint
   (`@commitlint/config-conventional`, `commitlint.config.js`) and rejects non-conventional
   messages; `pre-commit` runs lint-staged (`eslint --fix` + `prettier --write` on staged files,
   config in `package.json`), then `pnpm typecheck` and `pnpm test`. `expo:doctor` and
   `check:pins` are not in the hook, so still run `pnpm check` before committing. Never bypass
   the hooks with `--no-verify`.
-- **Changelog generation:** `CHANGELOG.md` is generated from commit history, never hand-edited.
-  The tool is not chosen yet — pick it when the first release is prepared, then record it here
-  with its commands.
+- **Changelog:** there is no `CHANGELOG.md`. Each GitHub release made by
+  `pnpm build:preview:release` carries notes built from the `feat` and `fix` commits (and `!`
+  breaking changes; a `BREAKING CHANGE` footer alone is not picked up) since the previous
+  `v*-build.*` tag. `app.json` `version` changes only when the user bumps it by hand.
 
 <!-- setup-flow:start -->
 ## MANDATORY workflow

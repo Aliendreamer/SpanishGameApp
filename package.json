@@ -64,6 +64,7 @@
     "build:preview": "pnpm eas build -p android --profile preview",
     "build:preview:local": "EAS_SKIP_AUTO_FINGERPRINT=1 pnpm eas build -p android --profile preview --local --output build/preview.apk",
     "build:preview:gradle": "scripts/build-gradle.sh preview",
+    "build:preview:release": "node scripts/release-preview.js",
     "build:production": "pnpm eas build -p android --profile production",
     "build:production:local": "EAS_SKIP_AUTO_FINGERPRINT=1 pnpm eas build -p android --profile production --local --output build/production.aab",
     "build:production:gradle": "scripts/build-gradle.sh production",

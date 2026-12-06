@@ -25,6 +25,10 @@ Review: a "Review" button in My words replays the Known or Still learning list â
 words at random, played like a batch, answers counting as ordinary swipes (`review-word-list`,
 2026-12-06).
 
+Releases: `pnpm build:preview:release` publishes every EAS preview build as a GitHub release with
+its APK and notes from the Conventional Commits since the previous one (`preview-release`,
+2026-12-06). No release pull requests, no `CHANGELOG.md`, no version bumps per build.
+
 Upkeep: the app moved to Expo SDK 58 (`upgrade-sdk-58`, 2026-11-27). The swipe card still uses
 Gesture Handler's builder API (`Gesture.Pan()`, `Gesture.Tap()`), which version 3 deprecates; moving
 it to the hook API (`usePanGesture`, `useTapGesture`) is a change of its own, due before a Gesture
